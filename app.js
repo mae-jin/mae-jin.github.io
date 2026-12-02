@@ -99,7 +99,8 @@ function renderList(activeTag) {
   app.innerHTML = `
     ${!activeTag && !q ? `
     <div class="intro">
-      <h1>👋 Welcome to Mae'Log</h1>
+      <img class="intro-avatar" src="mae.webp" alt="Mae">
+      <h1>Welcome!</h1>
       <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
     </div>` : ''}
     <div class="search-row">
