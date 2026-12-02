@@ -97,13 +97,18 @@ function renderList(activeTag) {
   const allTags = [...new Set(DATA.posts.flatMap(p => p.tags))];
 
   app.innerHTML = `
+    ${!activeTag && !q ? `
+    <div class="intro">
+      <h1>👋 Welcome to Mae'Log</h1>
+      <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
+    </div>` : ''}
     <div class="search-row">
-      <input id="q" type="search" placeholder="글 검색…" value="${escapeHtml(query)}" aria-label="글 검색">
+      <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts">
     </div>
     <div class="tag-cloud">${allTags.map(t =>
       `<a class="tag" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`).join('')}
     </div>
-    ${activeTag ? `<p class="filter-note">태그 <strong>#${escapeHtml(activeTag)}</strong> <a href="#/">✕ 지우기</a></p>` : ''}
+    ${activeTag ? `<p class="filter-note">Tag <strong>#${escapeHtml(activeTag)}</strong> <a href="#/">✕ clear</a></p>` : ''}
     <div class="post-list">
       ${posts.map(p => `
         <article class="post-card">
@@ -112,7 +117,7 @@ function renderList(activeTag) {
             <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
             <div class="meta"><time>${escapeHtml(p.date)}</time>${tagLinks(p.tags)}</div>
           </a>
-        </article>`).join('') || '<p class="empty">글이 없습니다.</p>'}
+        </article>`).join('') || '<p class="empty">No posts yet.</p>'}
     </div>`;
 
   const input = document.getElementById('q');
@@ -129,7 +134,7 @@ function renderList(activeTag) {
 function renderPost(slug) {
   const i = DATA.posts.findIndex(p => p.slug === slug);
   if (i < 0) {
-    app.innerHTML = '<p>글을 찾을 수 없습니다. <a href="#/">목록으로 돌아가기</a></p>';
+    app.innerHTML = '<p>Post not found. <a href="#/">Back to list</a></p>';
     return;
   }
   const p = DATA.posts[i];
@@ -137,7 +142,7 @@ function renderPost(slug) {
   const older = DATA.posts[i + 1];
   app.innerHTML = `
     <article class="post">
-      <a class="back" href="#/">← 목록</a>
+      <a class="back" href="#/">← Posts</a>
       <h1>${escapeHtml(p.title)}</h1>
       <div class="meta"><time>${escapeHtml(p.date)}</time>${tagLinks(p.tags)}</div>
       <div class="content">${markdown(p.markdown)}</div>
@@ -152,7 +157,7 @@ function renderPost(slug) {
 function renderAbout() {
   app.innerHTML = `
     <article class="post about">
-      <h1>소개</h1>
+      <h1>About</h1>
       <div class="content">${markdown(DATA.blog.about || '')}</div>
     </article>`;
   window.scrollTo(0, 0);

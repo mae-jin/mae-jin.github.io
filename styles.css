@@ -1,11 +1,11 @@
 :root {
-  --ink: #1c1a17;
-  --muted: #7a756c;
-  --line: #e9e4d9;
-  --bg: #fbfaf6;
+  --ink: #111111;
+  --muted: #666666;
+  --line: #e5e5e5;
+  --bg: #ffffff;
   --card: #ffffff;
-  --accent: #2f5d3a;
-  --accent-soft: #eef4ee;
+  --accent: #2a7ae2;
+  --accent-soft: #eef4fb;
 }
 
 * { box-sizing: border-box; }
@@ -20,7 +20,14 @@ body {
   font-size: 17px;
 }
 
-.wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+.wrap { max-width: 800px; margin: 0 auto; padding: 0 20px; }
+
+/* welcome intro, like Lil'Log */
+.intro { margin: 10px 0 36px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.intro h1 { font-size: 32px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.5px; }
+.intro-text { color: var(--muted); font-size: 17px; line-height: 1.7; }
+.intro-text p { margin: 0 0 0.8em; }
+.intro-text p:last-child { margin-bottom: 0; }
 
 /* header */
 .site-header {
@@ -82,16 +89,17 @@ a.tag:hover { text-decoration: underline; }
 .filter-note { color: var(--muted); }
 .filter-note a { color: var(--accent); }
 
-/* post list */
+/* post list - simple, like Lil'Log: no cards, just title + date */
 .post-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 22px 24px;
-  margin-bottom: 18px;
-  transition: transform .12s ease, box-shadow .12s ease;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 22px 0;
+  margin-bottom: 0;
+  transition: none;
 }
-.post-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+.post-card:hover { transform: none; box-shadow: none; }
 .post-card a { text-decoration: none; color: inherit; display: block; }
 .post-card h2 { margin: 0 0 8px; font-size: 21px; letter-spacing: -0.5px; }
 .excerpt { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
