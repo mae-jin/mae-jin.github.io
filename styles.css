@@ -74,7 +74,7 @@ main { flex: 1; padding: 36px 0 72px; }
   margin-bottom: 28px;
   border-bottom: 1px solid var(--border);
 }
-.intro-avatar { width: 72px; height: 72px; object-fit: contain; background: transparent; flex-shrink: 0; }
+.intro-avatar { width: 32px; height: 32px; object-fit: contain; background: transparent; flex-shrink: 0; }
 .intro h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
 .intro-text { color: var(--secondary); font-size: 15px; margin: 0; }
 .intro-text p { margin: 0 0 6px; }
@@ -166,6 +166,6 @@ main { flex: 1; padding: 36px 0 72px; }
 
 @media (max-width: 560px) {
   .intro { gap: 14px; }
-  .intro-avatar { width: 58px; height: 58px; }
+  .intro-avatar { width: 28px; height: 28px; }
   .intro h1, .post h1 { font-size: 22px; }
 }

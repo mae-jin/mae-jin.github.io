@@ -1,6 +1,5 @@
 /* ============================================================
    Mae'Log — minimalist static blog powered by posts.json
-   Routes: #/ (Posts), #/search, #/tags, #/tag/:tag, #/post/:slug, #/about
    ============================================================ */
 
 const app = document.getElementById('app');
@@ -8,44 +7,33 @@ const DATA_URL = 'posts.json';
 let DATA = null;
 let query = '';
 
-/* ---------- Theme ---------- */
 function initTheme() {
   let dark = false;
-  try {
-    dark = localStorage.getItem('maelog_theme') === 'dark';
-  } catch (e) {}
+  try { dark = localStorage.getItem('maelog_theme') === 'dark'; } catch (e) {}
   applyTheme(dark);
 
-  const toggleBtn = document.getElementById('theme-toggle');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
       const next = !document.documentElement.classList.contains('dark');
-      try {
-        localStorage.setItem('maelog_theme', next ? 'dark' : 'light');
-      } catch (e) {}
+      try { localStorage.setItem('maelog_theme', next ? 'dark' : 'light'); } catch (e) {}
       applyTheme(next);
     });
   }
 }
 
 function applyTheme(dark) {
-  const root = document.documentElement;
+  document.documentElement.classList.toggle('dark', dark);
   const sun = document.getElementById('sun-icon');
   const moon = document.getElementById('moon-icon');
-  root.classList.toggle('dark', dark);
   if (sun && moon) {
     sun.classList.toggle('hidden', !dark);
     moon.classList.toggle('hidden', dark);
   }
 }
 
-/* ---------- Utils ---------- */
 function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function inline(md) {
@@ -60,8 +48,7 @@ function inline(md) {
 
 function markdown(src) {
   const lines = String(src).replace(/\r/g, '').split('\n');
-  let html = '';
-  let inList = false, inCode = false, inQuote = false;
+  let html = '', inList = false, inCode = false, inQuote = false;
   const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
   const closeQuote = () => { if (inQuote) { html += '</blockquote>'; inQuote = false; } };
 
@@ -72,7 +59,6 @@ function markdown(src) {
       continue;
     }
     if (inCode) { html += escapeHtml(line) + '\n'; continue; }
-
     const t = line.trim();
     if (!t) { closeList(); closeQuote(); continue; }
     if (t.startsWith('### ')) { closeList(); closeQuote(); html += `<h3>${inline(t.slice(4))}</h3>`; continue; }
@@ -106,63 +92,46 @@ function excerpt(md) {
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return plain.length > 220 ? plain.slice(0, 220) + '…' : plain;
+  return plain.length > 200 ? plain.slice(0, 200) + '…' : plain;
 }
 
 function readingTime(md) {
-  const words = String(md).trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 200));
-}
-
-function tagLinks(tags) {
-  return tags.map(t =>
-    `<a class="tag-link" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
-  ).join('');
+  return Math.max(1, Math.round(String(md).trim().split(/\s+/).filter(Boolean).length / 200));
 }
 
 function renderEntry(p) {
   const mins = readingTime(p.markdown);
-  const author = DATA.blog.author ? ` · Author: ${escapeHtml(DATA.blog.author)}` : '';
+  const author = DATA.blog.author ? ` · ${escapeHtml(DATA.blog.author)}` : '';
   return `
     <article class="post-entry">
       <a class="post-entry-link" href="#/post/${encodeURIComponent(p.slug)}">
         <h2>${escapeHtml(p.title)}</h2>
         <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
-        <div class="entry-meta">
-          <time>${escapeHtml(p.date)}</time> · ${mins} min read${author}
-        </div>
+        <div class="entry-meta"><time>${escapeHtml(p.date)}</time> · ${mins} min read${author}</div>
       </a>
     </article>`;
 }
 
-function updateNavActive(routeType) {
-  const map = {
-    posts: 'nav-posts',
-    search: 'nav-search',
-    tags: 'nav-tags',
-    about: 'nav-about'
-  };
-  Object.values(map).forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('active');
+function updateNavActive(active) {
+  ['posts', 'search', 'tags', 'about'].forEach(k => {
+    const el = document.getElementById(`nav-${k}`);
+    if (el) el.classList.toggle('active', k === active);
   });
-  const activeEl = document.getElementById(map[routeType]);
-  if (activeEl) activeEl.classList.add('active');
 }
 
-/* ---------- Views ---------- */
 function renderList(activeTag) {
   updateNavActive(activeTag ? 'tags' : 'posts');
   const posts = DATA.posts.filter(p => !activeTag || p.tags.includes(activeTag));
+  const introBody = DATA.blog.about ? markdown(DATA.blog.about) : `<p>${escapeHtml(DATA.blog.description || '')}</p>`;
 
   app.innerHTML = `
     ${!activeTag ? `
       <section class="intro">
-        <div class="intro-top">
-          <img class="intro-avatar" src="mae.webp" alt="Mae">
+        <img class="intro-avatar" src="mae.webp" alt="Mae">
+        <div>
           <h1>Welcome!</h1>
+          <div class="intro-text">${introBody}</div>
         </div>
-        <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
       </section>
     ` : `
       <header class="page-header">
@@ -179,21 +148,15 @@ function renderSearch() {
   updateNavActive('search');
   const q = query.trim().toLowerCase();
   const posts = q
-    ? DATA.posts.filter(p =>
-        (p.title + ' ' + p.markdown + ' ' + p.tags.join(' ')).toLowerCase().includes(q)
-      )
+    ? DATA.posts.filter(p => (p.title + ' ' + p.markdown + ' ' + p.tags.join(' ')).toLowerCase().includes(q))
     : DATA.posts;
 
   app.innerHTML = `
-    <header class="page-header">
-      <h1>Search</h1>
-    </header>
+    <header class="page-header"><h1>Search</h1></header>
     <div class="search-box">
       <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts" autofocus>
     </div>
-    <div class="post-list">
-      ${posts.map(renderEntry).join('') || '<p class="empty">No matching posts.</p>'}
-    </div>`;
+    <div class="post-list">${posts.map(renderEntry).join('') || '<p class="empty">No matching posts.</p>'}</div>`;
 
   const input = document.getElementById('q');
   if (input) {
@@ -202,10 +165,7 @@ function renderSearch() {
       const pos = e.target.selectionStart;
       renderSearch();
       const n = document.getElementById('q');
-      if (n) {
-        n.focus();
-        n.setSelectionRange(pos, pos);
-      }
+      if (n) { n.focus(); n.setSelectionRange(pos, pos); }
     });
   }
 }
@@ -213,24 +173,13 @@ function renderSearch() {
 function renderTags() {
   updateNavActive('tags');
   const counts = {};
-  DATA.posts.forEach(p => {
-    p.tags.forEach(t => {
-      counts[t] = (counts[t] || 0) + 1;
-    });
-  });
+  DATA.posts.forEach(p => p.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
   const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
 
   app.innerHTML = `
-    <header class="page-header">
-      <h1>Tags</h1>
-    </header>
+    <header class="page-header"><h1>Tags</h1></header>
     <div class="tags-grid">
-      ${tags.map(t => `
-        <a class="tag-item" href="#/tag/${encodeURIComponent(t)}">
-          <span>${escapeHtml(t)}</span>
-          <span class="tag-count">${counts[t]}</span>
-        </a>
-      `).join('') || '<p class="empty">No tags yet.</p>'}
+      ${tags.map(t => `<a class="tag-item" href="#/tag/${encodeURIComponent(t)}">${escapeHtml(t)} <span class="tag-count">${counts[t]}</span></a>`).join('') || '<p class="empty">No tags yet.</p>'}
     </div>`;
 }
 
@@ -244,16 +193,13 @@ function renderPost(slug) {
   const p = DATA.posts[i];
   const newer = DATA.posts[i - 1];
   const older = DATA.posts[i + 1];
-  const mins = readingTime(p.markdown);
+  const tagsHtml = p.tags.map(t => `<a class="tag-link" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`).join('');
 
   app.innerHTML = `
     <article class="post">
       <a class="back-link" href="#/">← Posts</a>
       <h1>${escapeHtml(p.title)}</h1>
-      <div class="meta">
-        <time>${escapeHtml(p.date)}</time> · ${mins} min read
-        ${tagLinks(p.tags)}
-      </div>
+      <div class="meta"><time>${escapeHtml(p.date)}</time> · ${readingTime(p.markdown)} min read ${tagsHtml}</div>
       <div class="content">${markdown(p.markdown)}</div>
       ${(older || newer) ? `
         <nav class="post-nav">
@@ -267,20 +213,11 @@ function renderPost(slug) {
 
 function renderAbout() {
   updateNavActive('about');
-  app.innerHTML = `
-    <article class="post">
-      <div class="about-header">
-        <img class="intro-avatar" src="mae.webp" alt="Mae">
-        <div>
-          <h1>About</h1>
-        </div>
-      </div>
-      <div class="content">${markdown(DATA.blog.about || '')}</div>
-    </article>`;
+  const body = DATA.blog.about ? markdown(DATA.blog.about) : `<p>${escapeHtml(DATA.blog.description || '')}</p>`;
+  app.innerHTML = `<article class="post"><h1>About</h1><div class="content">${body}</div></article>`;
   window.scrollTo(0, 0);
 }
 
-/* ---------- Router ---------- */
 function route() {
   const hash = location.hash || '#/';
   let m;
@@ -292,7 +229,6 @@ function route() {
   return renderList(null);
 }
 
-/* ---------- Init ---------- */
 (async function init() {
   initTheme();
   try {
@@ -302,11 +238,14 @@ function route() {
     DATA.posts.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     document.title = DATA.blog.title;
     document.getElementById('brand').textContent = DATA.blog.title;
-    document.getElementById('footer-text').textContent =
-      `© ${new Date().getFullYear()} ${DATA.blog.author}`;
+    document.getElementById('footer-text').textContent = `© ${new Date().getFullYear()} ${DATA.blog.author}`;
+    if (DATA.blog.about) {
+      const aboutNav = document.getElementById('nav-about');
+      if (aboutNav) aboutNav.classList.remove('hidden');
+    }
     window.addEventListener('hashchange', route);
     route();
   } catch (err) {
-    app.innerHTML = `<p class="empty">Could not load <code>posts.json</code>. Please serve this folder via a local web server or GitHub Pages.<br><code>${escapeHtml(err.message)}</code></p>`;
+    app.innerHTML = `<p class="empty">Could not load <code>posts.json</code>.<br><code>${escapeHtml(err.message)}</code></p>`;
   }
 })();
