@@ -1,28 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mae'Log</title>
-<meta name="description" content="Notes on VLA, world-action models, and reliable robots in the real world.">
-<link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mae'Log</title>
+  <meta name="description" content="Notes on VLA, world-action models, and reliable robots in the real world.">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="#/" id="brand">Mae'Log</a>
-    <nav>
-      <a href="#/">Posts</a>
-      <a href="#/about">About</a>
-    </nav>
-  </div>
-</header>
-<main class="wrap" id="app">
-  <p class="loading">Loading…</p>
-</main>
-<footer class="site-footer">
-  <div class="wrap"><span id="footer-text"></span></div>
-</footer>
-<script src="app.js"></script>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#/" id="brand-link">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span id="brand">Mae'Log</span>
+      </a>
+      <nav aria-label="Primary Navigation">
+        <a href="#/" id="nav-posts">Posts</a>
+        <a href="#/about" id="nav-about">About</a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg id="sun-icon" class="icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="moon-icon" class="icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="app">
+    <p class="loading">Loading…</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span id="footer-text"></span>
+      <span class="footer-sub">Mae'Log · Notes on Physical AI</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* ============================================================
-   나의 블로그 — posts.json을 읽어 글 목록/본문/태그/검색을 보여줍니다.
-   글을 추가하려면 posts.json에 예시 블록을 복사해 붙여넣으세요.
+   Mae'Log — reads posts.json to render posts, tags, search, and about.
+   To add a post, append an entry to posts.json.
    ============================================================ */
 
 const app = document.getElementById('app');
@@ -8,7 +8,38 @@ const DATA_URL = 'posts.json';
 let DATA = null;
 let query = '';
 
-/* ---------- 유틸 ---------- */
+/* ---------- Theme ---------- */
+function initTheme() {
+  let dark = false;
+  try {
+    dark = localStorage.getItem('maelog_theme') === 'dark';
+  } catch (e) {}
+  applyTheme(dark);
+
+  const toggleBtn = document.getElementById('theme-toggle');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const next = !document.documentElement.classList.contains('dark');
+      try {
+        localStorage.setItem('maelog_theme', next ? 'dark' : 'light');
+      } catch (e) {}
+      applyTheme(next);
+    });
+  }
+}
+
+function applyTheme(dark) {
+  const root = document.documentElement;
+  const sun = document.getElementById('sun-icon');
+  const moon = document.getElementById('moon-icon');
+  root.classList.toggle('dark', dark);
+  if (sun && moon) {
+    sun.classList.toggle('hidden', !dark);
+    moon.classList.toggle('hidden', dark);
+  }
+}
+
+/* ---------- Utils ---------- */
 function escapeHtml(s) {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -17,7 +48,6 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
-/* 인라인 마크다운: 이미지, 링크, 굵게, 기울임, 코드 */
 function inline(md) {
   let h = escapeHtml(md);
   h = h.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '<img alt="$1" src="$2" loading="lazy">');
@@ -28,7 +58,6 @@ function inline(md) {
   return h;
 }
 
-/* 블록 마크다운: 제목, 인용, 목록, 코드블록, 구분선, 문단 */
 function markdown(src) {
   const lines = String(src).replace(/\r/g, '').split('\n');
   let html = '';
@@ -69,7 +98,6 @@ function markdown(src) {
   return html;
 }
 
-/* 목록용 요약문: 마크다운 기호를 걷어내고 140자로 자름 */
 function excerpt(md) {
   const plain = String(md)
     .replace(/```[\s\S]*?```/g, ' ')
@@ -78,17 +106,26 @@ function excerpt(md) {
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return plain.length > 140 ? plain.slice(0, 140) + '…' : plain;
+  return plain.length > 160 ? plain.slice(0, 160) + '…' : plain;
 }
 
-function tagLinks(tags) {
+function tagChips(tags, pillClass = 'tag-chip') {
   return tags.map(t =>
-    `<a class="tag" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
+    `<a class="${pillClass}" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
   ).join('');
 }
 
-/* ---------- 화면 ---------- */
+function updateNavActive(routeType) {
+  const postsNav = document.getElementById('nav-posts');
+  const aboutNav = document.getElementById('nav-about');
+  if (!postsNav || !aboutNav) return;
+  postsNav.classList.toggle('active', routeType !== 'about');
+  aboutNav.classList.toggle('active', routeType === 'about');
+}
+
+/* ---------- Views ---------- */
 function renderList(activeTag) {
+  updateNavActive('posts');
   const q = query.trim().toLowerCase();
   const posts = DATA.posts.filter(p =>
     (!activeTag || p.tags.includes(activeTag)) &&
@@ -97,74 +134,183 @@ function renderList(activeTag) {
   const allTags = [...new Set(DATA.posts.flatMap(p => p.tags))];
 
   app.innerHTML = `
-    ${!activeTag && !q ? `
-    <div class="intro">
-      <img class="intro-avatar" src="mae.webp" alt="Mae">
-      <h1>Welcome!</h1>
-      <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
-    </div>` : ''}
-    <div class="search-row">
-      <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts">
-    </div>
-    <div class="tag-cloud">${allTags.map(t =>
-      `<a class="tag" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`).join('')}
-    </div>
-    ${activeTag ? `<p class="filter-note">Tag <strong>#${escapeHtml(activeTag)}</strong> <a href="#/">✕ clear</a></p>` : ''}
-    <div class="post-list">
-      ${posts.map(p => `
-        <article class="post-card">
-          <a href="#/post/${encodeURIComponent(p.slug)}">
-            <h2>${escapeHtml(p.title)}</h2>
-            <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
-            <div class="meta"><time>${escapeHtml(p.date)}</time>${tagLinks(p.tags)}</div>
-          </a>
-        </article>`).join('') || '<p class="empty">No posts yet.</p>'}
-    </div>`;
+    <section class="fade-in">
+      <div class="intro-card">
+        <div class="intro-top">
+          <img class="intro-avatar" src="mae.webp" alt="Mae">
+          <div class="intro-body">
+            <div class="intro-heading-row">
+              <h1>Welcome!</h1>
+              <span class="role-badge">Staff Research Scientist · Vancouver</span>
+            </div>
+            <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
+          </div>
+        </div>
+        <div class="focus-strip">
+          <span class="focus-label">Focus</span>
+          <span class="focus-pill">VLA &amp; World-Action Models</span>
+          <span class="focus-pill">Multimodal Sensor Fusion</span>
+          <span class="focus-pill">Efficient Small Models</span>
+        </div>
+      </div>
+
+      <div class="controls-section">
+        <div class="controls-row">
+          <div class="search-box">
+            <svg class="search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts">
+            <button id="clear-q" class="clear-search-btn ${query ? '' : 'hidden'}" type="button" aria-label="Clear search">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="tag-cloud" role="group" aria-label="Filter posts by tag">
+            <a class="tag-pill ${!activeTag ? 'active' : ''}" href="#/">All</a>
+            ${allTags.map(t =>
+              `<a class="tag-pill ${activeTag === t ? 'active' : ''}" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="controls-meta">
+          <span>${posts.length} ${posts.length === 1 ? 'post' : 'posts'}${activeTag ? ` in #${escapeHtml(activeTag)}` : ''}</span>
+          <span class="mono">${new Date().getFullYear()}</span>
+        </div>
+      </div>
+
+      <div class="post-list">
+        ${posts.map(p => `
+          <article class="post-card">
+            <div class="post-card-top">
+              <time class="post-date">${escapeHtml(p.date)}</time>
+              <span class="read-hint">Read note →</span>
+            </div>
+            <a class="post-title-link" href="#/post/${encodeURIComponent(p.slug)}">
+              <h2>${escapeHtml(p.title)}</h2>
+              <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
+            </a>
+            <div class="post-tags">${tagChips(p.tags)}</div>
+          </article>
+        `).join('') || `
+          <div class="empty-card">
+            <p>No posts match your current search or tag filter.</p>
+            <a href="#/" id="reset-filters">Reset filters</a>
+          </div>
+        `}
+      </div>
+    </section>
+  `;
 
   const input = document.getElementById('q');
-  input.addEventListener('input', e => {
-    query = e.target.value;
-    const pos = e.target.selectionStart;
-    renderList(activeTag);
-    const n = document.getElementById('q');
-    n.focus();
-    n.setSelectionRange(pos, pos);
-  });
+  if (input) {
+    input.addEventListener('input', e => {
+      query = e.target.value;
+      const pos = e.target.selectionStart;
+      renderList(activeTag);
+      const n = document.getElementById('q');
+      if (n) {
+        n.focus();
+        n.setSelectionRange(pos, pos);
+      }
+    });
+  }
+
+  const clearBtn = document.getElementById('clear-q');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      query = '';
+      renderList(activeTag);
+    });
+  }
+
+  const resetBtn = document.getElementById('reset-filters');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      query = '';
+    });
+  }
 }
 
 function renderPost(slug) {
+  updateNavActive('post');
   const i = DATA.posts.findIndex(p => p.slug === slug);
   if (i < 0) {
-    app.innerHTML = '<p>Post not found. <a href="#/">Back to list</a></p>';
+    app.innerHTML = `<div class="empty-card"><p>Post not found.</p><a href="#/">Back to posts</a></div>`;
     return;
   }
   const p = DATA.posts[i];
-  const newer = DATA.posts[i - 1]; // 날짜 내림차순이므로 앞이 최신 글
+  const newer = DATA.posts[i - 1];
   const older = DATA.posts[i + 1];
+
   app.innerHTML = `
-    <article class="post">
-      <a class="back" href="#/">← Posts</a>
-      <h1>${escapeHtml(p.title)}</h1>
-      <div class="meta"><time>${escapeHtml(p.date)}</time>${tagLinks(p.tags)}</div>
-      <div class="content">${markdown(p.markdown)}</div>
-      <nav class="post-nav">
-        ${older ? `<a href="#/post/${encodeURIComponent(older.slug)}">← ${escapeHtml(older.title)}</a>` : '<span></span>'}
-        ${newer ? `<a href="#/post/${encodeURIComponent(newer.slug)}">${escapeHtml(newer.title)} →</a>` : '<span></span>'}
-      </nav>
-    </article>`;
+    <section class="fade-in">
+      <a class="back-link" href="#/">← Back to all posts</a>
+      <article class="article-card">
+        <header class="article-header">
+          <div class="article-meta">
+            <time class="post-date">${escapeHtml(p.date)}</time>
+            <div class="post-tags">${tagChips(p.tags, 'tag-pill')}</div>
+          </div>
+          <h1>${escapeHtml(p.title)}</h1>
+        </header>
+        <div class="content">${markdown(p.markdown)}</div>
+        ${(older || newer) ? `
+          <nav class="post-nav">
+            ${older ? `<a href="#/post/${encodeURIComponent(older.slug)}">← ${escapeHtml(older.title)}</a>` : '<span></span>'}
+            ${newer ? `<a href="#/post/${encodeURIComponent(newer.slug)}">${escapeHtml(newer.title)} →</a>` : '<span></span>'}
+          </nav>
+        ` : ''}
+      </article>
+    </section>
+  `;
   window.scrollTo(0, 0);
 }
 
 function renderAbout() {
+  updateNavActive('about');
   app.innerHTML = `
-    <article class="post about">
-      <h1>About</h1>
-      <div class="content">${markdown(DATA.blog.about || '')}</div>
-    </article>`;
+    <section class="fade-in">
+      <article class="article-card">
+        <div class="about-header">
+          <img class="about-avatar" src="mae.webp" alt="Mae">
+          <div>
+            <h1 class="about-title">${escapeHtml(DATA.blog.author || 'Meixun Jin')}</h1>
+            <p class="about-sub">Staff Research Scientist · Vancouver</p>
+          </div>
+        </div>
+        <div class="content">${markdown(DATA.blog.about || '')}</div>
+        <div class="pillars-section">
+          <h2 class="pillars-heading">What this blog covers</h2>
+          <div class="pillars-grid">
+            <div class="pillar-card">
+              <h3>VLA &amp; World-Action Models</h3>
+              <p>Vision-language-action and world-action models for reliable robotic picking.</p>
+            </div>
+            <div class="pillar-card">
+              <h3>Multimodal Sensor Fusion</h3>
+              <p>Combining complementary sensory streams for grounded physical perception.</p>
+            </div>
+            <div class="pillar-card">
+              <h3>Efficient Small Models</h3>
+              <p>Compact, fast model architectures tailored for real-world physical AI deployment.</p>
+            </div>
+          </div>
+        </div>
+        <div class="about-cta">
+          <a class="primary-btn" href="#/">Browse Posts →</a>
+        </div>
+      </article>
+    </section>
+  `;
   window.scrollTo(0, 0);
 }
 
-/* ---------- 라우터 ---------- */
+/* ---------- Router ---------- */
 function route() {
   const hash = location.hash || '#/';
   let m;
@@ -174,8 +320,9 @@ function route() {
   return renderList(null);
 }
 
-/* ---------- 시작 ---------- */
+/* ---------- Init ---------- */
 (async function init() {
+  initTheme();
   try {
     const res = await fetch(DATA_URL);
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -188,6 +335,6 @@ function route() {
     window.addEventListener('hashchange', route);
     route();
   } catch (err) {
-    app.innerHTML = `<p class="empty">posts.json을 불러오지 못했습니다. 파일을 웹 서버(또는 호스팅)에 올려서 열어주세요.<br><code>${escapeHtml(err.message)}</code></p>`;
+    app.innerHTML = `<div class="empty-card"><p>Could not load <code>posts.json</code>. Please serve this folder via a local web server or GitHub Pages.</p><code>${escapeHtml(err.message)}</code></div>`;
   }
 })();
