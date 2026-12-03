@@ -1,6 +1,6 @@
 /* ============================================================
-   Mae'Log — reads posts.json to render posts, tags, search, and about.
-   To add a post, append an entry to posts.json.
+   Mae'Log — minimalist static blog powered by posts.json
+   Routes: #/ (Posts), #/search, #/tags, #/tag/:tag, #/post/:slug, #/about
    ============================================================ */
 
 const app = document.getElementById('app');
@@ -106,112 +106,101 @@ function excerpt(md) {
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return plain.length > 160 ? plain.slice(0, 160) + '…' : plain;
+  return plain.length > 220 ? plain.slice(0, 220) + '…' : plain;
 }
 
-function tagChips(tags, pillClass = 'tag-chip') {
+function readingTime(md) {
+  const words = String(md).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+function tagLinks(tags) {
   return tags.map(t =>
-    `<a class="${pillClass}" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
+    `<a class="tag-link" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
   ).join('');
 }
 
+function renderEntry(p) {
+  const mins = readingTime(p.markdown);
+  const author = DATA.blog.author ? ` · Author: ${escapeHtml(DATA.blog.author)}` : '';
+  return `
+    <article class="post-entry">
+      <a class="post-entry-link" href="#/post/${encodeURIComponent(p.slug)}">
+        <h2>${escapeHtml(p.title)}</h2>
+        <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
+        <div class="entry-meta">
+          <time>${escapeHtml(p.date)}</time> · ${mins} min read${author}
+        </div>
+      </a>
+    </article>`;
+}
+
 function updateNavActive(routeType) {
-  const postsNav = document.getElementById('nav-posts');
-  const aboutNav = document.getElementById('nav-about');
-  if (!postsNav || !aboutNav) return;
-  postsNav.classList.toggle('active', routeType !== 'about');
-  aboutNav.classList.toggle('active', routeType === 'about');
+  const map = {
+    posts: 'nav-posts',
+    search: 'nav-search',
+    tags: 'nav-tags',
+    about: 'nav-about'
+  };
+  Object.values(map).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  const activeEl = document.getElementById(map[routeType]);
+  if (activeEl) activeEl.classList.add('active');
 }
 
 /* ---------- Views ---------- */
 function renderList(activeTag) {
-  updateNavActive('posts');
-  const q = query.trim().toLowerCase();
-  const posts = DATA.posts.filter(p =>
-    (!activeTag || p.tags.includes(activeTag)) &&
-    (!q || (p.title + ' ' + p.markdown + ' ' + p.tags.join(' ')).toLowerCase().includes(q))
-  );
-  const allTags = [...new Set(DATA.posts.flatMap(p => p.tags))];
+  updateNavActive(activeTag ? 'tags' : 'posts');
+  const posts = DATA.posts.filter(p => !activeTag || p.tags.includes(activeTag));
 
   app.innerHTML = `
-    <section class="fade-in">
-      <div class="intro-card">
+    ${!activeTag ? `
+      <section class="intro">
         <div class="intro-top">
           <img class="intro-avatar" src="mae.webp" alt="Mae">
-          <div class="intro-body">
-            <div class="intro-heading-row">
-              <h1>Welcome!</h1>
-              <span class="role-badge">Staff Research Scientist · Vancouver</span>
-            </div>
-            <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
-          </div>
+          <h1>Welcome!</h1>
         </div>
-        <div class="focus-strip">
-          <span class="focus-label">Focus</span>
-          <span class="focus-pill">VLA &amp; World-Action Models</span>
-          <span class="focus-pill">Multimodal Sensor Fusion</span>
-          <span class="focus-pill">Efficient Small Models</span>
-        </div>
-      </div>
+        <div class="intro-text">${markdown(DATA.blog.about || '')}</div>
+      </section>
+    ` : `
+      <header class="page-header">
+        <h1>#${escapeHtml(activeTag)}</h1>
+        <p class="page-sub">${posts.length} ${posts.length === 1 ? 'post' : 'posts'} · <a href="#/tags">All tags</a></p>
+      </header>
+    `}
+    <div class="post-list">
+      ${posts.map(renderEntry).join('') || '<p class="empty">No posts yet.</p>'}
+    </div>`;
+}
 
-      <div class="controls-section">
-        <div class="controls-row">
-          <div class="search-box">
-            <svg class="search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <circle cx="11" cy="11" r="8"></circle>
-              <path d="m21 21-4.3-4.3"></path>
-            </svg>
-            <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts">
-            <button id="clear-q" class="clear-search-btn ${query ? '' : 'hidden'}" type="button" aria-label="Clear search">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path d="M18 6 6 18M6 6l12 12"></path>
-              </svg>
-            </button>
-          </div>
+function renderSearch() {
+  updateNavActive('search');
+  const q = query.trim().toLowerCase();
+  const posts = q
+    ? DATA.posts.filter(p =>
+        (p.title + ' ' + p.markdown + ' ' + p.tags.join(' ')).toLowerCase().includes(q)
+      )
+    : DATA.posts;
 
-          <div class="tag-cloud" role="group" aria-label="Filter posts by tag">
-            <a class="tag-pill ${!activeTag ? 'active' : ''}" href="#/">All</a>
-            ${allTags.map(t =>
-              `<a class="tag-pill ${activeTag === t ? 'active' : ''}" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
-            ).join('')}
-          </div>
-        </div>
-
-        <div class="controls-meta">
-          <span>${posts.length} ${posts.length === 1 ? 'post' : 'posts'}${activeTag ? ` in #${escapeHtml(activeTag)}` : ''}</span>
-          <span class="mono">${new Date().getFullYear()}</span>
-        </div>
-      </div>
-
-      <div class="post-list">
-        ${posts.map(p => `
-          <article class="post-card">
-            <div class="post-card-top">
-              <time class="post-date">${escapeHtml(p.date)}</time>
-              <span class="read-hint">Read note →</span>
-            </div>
-            <a class="post-title-link" href="#/post/${encodeURIComponent(p.slug)}">
-              <h2>${escapeHtml(p.title)}</h2>
-              <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
-            </a>
-            <div class="post-tags">${tagChips(p.tags)}</div>
-          </article>
-        `).join('') || `
-          <div class="empty-card">
-            <p>No posts match your current search or tag filter.</p>
-            <a href="#/" id="reset-filters">Reset filters</a>
-          </div>
-        `}
-      </div>
-    </section>
-  `;
+  app.innerHTML = `
+    <header class="page-header">
+      <h1>Search</h1>
+    </header>
+    <div class="search-box">
+      <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts" autofocus>
+    </div>
+    <div class="post-list">
+      ${posts.map(renderEntry).join('') || '<p class="empty">No matching posts.</p>'}
+    </div>`;
 
   const input = document.getElementById('q');
   if (input) {
     input.addEventListener('input', e => {
       query = e.target.value;
       const pos = e.target.selectionStart;
-      renderList(activeTag);
+      renderSearch();
       const n = document.getElementById('q');
       if (n) {
         n.focus();
@@ -219,94 +208,75 @@ function renderList(activeTag) {
       }
     });
   }
+}
 
-  const clearBtn = document.getElementById('clear-q');
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      query = '';
-      renderList(activeTag);
+function renderTags() {
+  updateNavActive('tags');
+  const counts = {};
+  DATA.posts.forEach(p => {
+    p.tags.forEach(t => {
+      counts[t] = (counts[t] || 0) + 1;
     });
-  }
+  });
+  const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
 
-  const resetBtn = document.getElementById('reset-filters');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      query = '';
-    });
-  }
+  app.innerHTML = `
+    <header class="page-header">
+      <h1>Tags</h1>
+    </header>
+    <div class="tags-grid">
+      ${tags.map(t => `
+        <a class="tag-item" href="#/tag/${encodeURIComponent(t)}">
+          <span>${escapeHtml(t)}</span>
+          <span class="tag-count">${counts[t]}</span>
+        </a>
+      `).join('') || '<p class="empty">No tags yet.</p>'}
+    </div>`;
 }
 
 function renderPost(slug) {
-  updateNavActive('post');
+  updateNavActive('posts');
   const i = DATA.posts.findIndex(p => p.slug === slug);
   if (i < 0) {
-    app.innerHTML = `<div class="empty-card"><p>Post not found.</p><a href="#/">Back to posts</a></div>`;
+    app.innerHTML = '<p class="empty">Post not found. <a href="#/">Back to list</a></p>';
     return;
   }
   const p = DATA.posts[i];
   const newer = DATA.posts[i - 1];
   const older = DATA.posts[i + 1];
+  const mins = readingTime(p.markdown);
 
   app.innerHTML = `
-    <section class="fade-in">
-      <a class="back-link" href="#/">← Back to all posts</a>
-      <article class="article-card">
-        <header class="article-header">
-          <div class="article-meta">
-            <time class="post-date">${escapeHtml(p.date)}</time>
-            <div class="post-tags">${tagChips(p.tags, 'tag-pill')}</div>
-          </div>
-          <h1>${escapeHtml(p.title)}</h1>
-        </header>
-        <div class="content">${markdown(p.markdown)}</div>
-        ${(older || newer) ? `
-          <nav class="post-nav">
-            ${older ? `<a href="#/post/${encodeURIComponent(older.slug)}">← ${escapeHtml(older.title)}</a>` : '<span></span>'}
-            ${newer ? `<a href="#/post/${encodeURIComponent(newer.slug)}">${escapeHtml(newer.title)} →</a>` : '<span></span>'}
-          </nav>
-        ` : ''}
-      </article>
-    </section>
-  `;
+    <article class="post">
+      <a class="back-link" href="#/">← Posts</a>
+      <h1>${escapeHtml(p.title)}</h1>
+      <div class="meta">
+        <time>${escapeHtml(p.date)}</time> · ${mins} min read
+        ${tagLinks(p.tags)}
+      </div>
+      <div class="content">${markdown(p.markdown)}</div>
+      ${(older || newer) ? `
+        <nav class="post-nav">
+          ${older ? `<a href="#/post/${encodeURIComponent(older.slug)}">← ${escapeHtml(older.title)}</a>` : '<span></span>'}
+          ${newer ? `<a href="#/post/${encodeURIComponent(newer.slug)}">${escapeHtml(newer.title)} →</a>` : '<span></span>'}
+        </nav>
+      ` : ''}
+    </article>`;
   window.scrollTo(0, 0);
 }
 
 function renderAbout() {
   updateNavActive('about');
   app.innerHTML = `
-    <section class="fade-in">
-      <article class="article-card">
-        <div class="about-header">
-          <img class="about-avatar" src="mae.webp" alt="Mae">
-          <div>
-            <h1 class="about-title">${escapeHtml(DATA.blog.author || 'Meixun Jin')}</h1>
-            <p class="about-sub">Staff Research Scientist · Vancouver</p>
-          </div>
+    <article class="post">
+      <div class="about-header">
+        <img class="intro-avatar" src="mae.webp" alt="Mae">
+        <div>
+          <h1>About</h1>
         </div>
-        <div class="content">${markdown(DATA.blog.about || '')}</div>
-        <div class="pillars-section">
-          <h2 class="pillars-heading">What this blog covers</h2>
-          <div class="pillars-grid">
-            <div class="pillar-card">
-              <h3>VLA &amp; World-Action Models</h3>
-              <p>Vision-language-action and world-action models for reliable robotic picking.</p>
-            </div>
-            <div class="pillar-card">
-              <h3>Multimodal Sensor Fusion</h3>
-              <p>Combining complementary sensory streams for grounded physical perception.</p>
-            </div>
-            <div class="pillar-card">
-              <h3>Efficient Small Models</h3>
-              <p>Compact, fast model architectures tailored for real-world physical AI deployment.</p>
-            </div>
-          </div>
-        </div>
-        <div class="about-cta">
-          <a class="primary-btn" href="#/">Browse Posts →</a>
-        </div>
-      </article>
-    </section>
-  `;
+      </div>
+      <div class="content">${markdown(DATA.blog.about || '')}</div>
+    </article>`;
   window.scrollTo(0, 0);
 }
 
@@ -316,6 +286,8 @@ function route() {
   let m;
   if ((m = hash.match(/^#\/post\/(.+)$/))) return renderPost(decodeURIComponent(m[1]));
   if ((m = hash.match(/^#\/tag\/(.+)$/))) return renderList(decodeURIComponent(m[1]));
+  if (hash === '#/search') return renderSearch();
+  if (hash === '#/tags') return renderTags();
   if (hash === '#/about') return renderAbout();
   return renderList(null);
 }
@@ -335,6 +307,6 @@ function route() {
     window.addEventListener('hashchange', route);
     route();
   } catch (err) {
-    app.innerHTML = `<div class="empty-card"><p>Could not load <code>posts.json</code>. Please serve this folder via a local web server or GitHub Pages.</p><code>${escapeHtml(err.message)}</code></div>`;
+    app.innerHTML = `<p class="empty">Could not load <code>posts.json</code>. Please serve this folder via a local web server or GitHub Pages.<br><code>${escapeHtml(err.message)}</code></p>`;
   }
 })();

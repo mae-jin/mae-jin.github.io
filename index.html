@@ -10,13 +10,8 @@
 <body>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#/" id="brand-link">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span id="brand">Mae'Log</span>
-      </a>
-      <nav aria-label="Primary Navigation">
-        <a href="#/" id="nav-posts">Posts</a>
-        <a href="#/about" id="nav-about">About</a>
+      <div class="brand-group">
+        <a class="brand" href="#/" id="brand">Mae'Log</a>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
           <svg id="sun-icon" class="icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="4"></circle>
@@ -26,6 +21,12 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
+      </div>
+      <nav aria-label="Primary Navigation">
+        <a href="#/" id="nav-posts">Posts</a>
+        <a href="#/search" id="nav-search">Search</a>
+        <a href="#/tags" id="nav-tags">Tags</a>
+        <a href="#/about" id="nav-about">About</a>
       </nav>
     </div>
   </header>
@@ -35,9 +36,8 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap footer-inner">
+    <div class="wrap">
       <span id="footer-text"></span>
-      <span class="footer-sub">Mae'Log · Notes on Physical AI</span>
     </div>
   </footer>
 
