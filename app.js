@@ -235,23 +235,8 @@ function renderList(activeTag) {
 
   const [latest, ...rest] = posts;
   app.innerHTML = `
-    <section class="hero">
-      <div class="hero-avatar-wrap">
-        <img class="hero-avatar" src="mae.webp" alt="${escapeHtml(DATA.blog.author || 'Mae')}">
-      </div>
-      <div class="hero-body">
-        <div class="hero-kicker"><span class="hero-dot"></span><span>${escapeHtml(DATA.blog.author || 'Author')}</span></div>
-        <h1>${escapeHtml(DATA.blog.title || "Mae'Notes")}</h1>
-        ${heroDesc ? `<p class="hero-desc">${escapeHtml(heroDesc)}</p>` : ''}
-      </div>
-    </section>
-
     <div class="home-grid">
       <div>
-        <div class="section-label">
-          <span>Writing</span>
-          <span>${posts.length} ${posts.length === 1 ? 'note' : 'notes'}</span>
-        </div>
         ${latest ? renderFeatured(latest) : '<p class="empty">No posts yet.</p>'}
         ${rest.length ? `<div class="post-list">${rest.map(renderEntry).join('')}</div>` : ''}
       </div>
