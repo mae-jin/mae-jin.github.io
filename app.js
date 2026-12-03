@@ -53,6 +53,14 @@ function inline(md) {
   return h;
 }
 
+function splitTableRow(line) {
+  return line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+}
+
+function isTableSep(line) {
+  return /^\|?(\s*:?-{3,}:?\s*\|)+(\s*:?-{3,}:?\s*)?\|?$/.test(line.trim());
+}
+
 function markdown(src, collectHeadings) {
   const lines = String(src).replace(/\r/g, '').split('\n');
   let html = '', listType = null, inCode = false, inQuote = false;
@@ -60,7 +68,8 @@ function markdown(src, collectHeadings) {
   const closeList = () => { if (listType) { html += `</${listType}>`; listType = null; } };
   const closeQuote = () => { if (inQuote) { html += '</blockquote>'; inQuote = false; } };
 
-  for (const line of lines) {
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
     if (line.trim().startsWith('```')) {
       if (inCode) { html += '</code></pre></div>'; inCode = false; }
       else { closeList(); closeQuote(); html += '<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre><code>'; inCode = true; }
@@ -88,6 +97,25 @@ function markdown(src, collectHeadings) {
     if (t.startsWith('> ')) {
       if (!inQuote) { closeList(); html += '<blockquote>'; inQuote = true; }
       html += `<p>${inline(t.slice(2))}</p>`;
+      continue;
+    }
+    if (t.includes('|') && idx + 1 < lines.length && isTableSep(lines[idx + 1])) {
+      closeList(); closeQuote();
+      const headers = splitTableRow(t);
+      const aligns = splitTableRow(lines[idx + 1]).map(s =>
+        s.startsWith(':') && s.endsWith(':') ? 'center' : s.endsWith(':') ? 'right' : 'left'
+      );
+      html += '<div class="table-wrap"><table><thead><tr>' +
+        headers.map((h, ci) => `<th style="text-align:${aligns[ci] || 'left'}">${inline(h)}</th>`).join('') +
+        '</tr></thead><tbody>';
+      idx += 2;
+      while (idx < lines.length && lines[idx].trim().includes('|') && lines[idx].trim() !== '') {
+        const cells = splitTableRow(lines[idx]);
+        html += '<tr>' + headers.map((_, ci) => `<td style="text-align:${aligns[ci] || 'left'}">${inline(cells[ci] || '')}</td>`).join('') + '</tr>';
+        idx++;
+      }
+      idx--;
+      html += '</tbody></table></div>';
       continue;
     }
     if (/^[-*] /.test(t)) {
