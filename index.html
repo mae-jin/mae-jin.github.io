@@ -4,24 +4,39 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mae'Notes</title>
-  <meta name="description" content="Notes on VLA, world-action models, and reliable robots in the real world.">
+  <meta name="description" content="Mae'Notes — personal notes by Meixun Jin on physical AI and agentic AI.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="read-progress" class="read-progress" aria-hidden="true"></div>
+
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#/" id="brand">Mae'Notes</a>
+      <a class="brand" href="#/" id="brand">
+        <img class="brand-avatar" src="mae.webp" alt="">
+        <span id="brand-text">Mae'Notes</span>
+      </a>
       <nav aria-label="Primary Navigation">
         <a href="#/" id="nav-posts">Posts</a>
-        <a href="#/search" id="nav-search">Search</a>
         <a href="#/tags" id="nav-tags">Tags</a>
         <a href="#/about" id="nav-about">About</a>
+        <a href="#/search" id="nav-search" class="nav-search-btn" aria-label="Search posts">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.5-3.5"></path>
+          </svg>
+          <span class="nav-search-label">Search</span>
+          <kbd class="kbd">/</kbd>
+        </a>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
-          <svg id="sun-icon" class="icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg id="sun-icon" class="icon hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
           </svg>
-          <svg id="moon-icon" class="icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg id="moon-icon" class="icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
@@ -34,7 +49,16 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap"><span id="footer-text"></span></div>
+    <div class="wrap footer-inner">
+      <span id="footer-text"></span>
+      <span class="footer-links">
+        <a href="#/">Posts</a>
+        <span aria-hidden="true">·</span>
+        <a href="#/tags">Tags</a>
+        <span aria-hidden="true">·</span>
+        <a href="#/about">About</a>
+      </span>
+    </div>
   </footer>
 
   <script src="app.js"></script>

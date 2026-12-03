@@ -1,5 +1,5 @@
 /* ============================================================
-   Mae'Log — minimalist static blog powered by posts.json
+   Mae'Notes — editorial static blog powered by posts.json
    ============================================================ */
 
 const app = document.getElementById('app');
@@ -9,7 +9,10 @@ let query = '';
 
 function initTheme() {
   let dark = false;
-  try { dark = localStorage.getItem('maelog_theme') === 'dark'; } catch (e) {}
+  try {
+    const saved = localStorage.getItem('maelog_theme');
+    dark = saved ? saved === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch (e) {}
   applyTheme(dark);
 
   const btn = document.getElementById('theme-toggle');
@@ -36,6 +39,10 @@ function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function slugifyHeading(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9\uAC00-\uD7A3]+/g, '-').replace(/^-|-$/g, '') || 'section';
+}
+
 function inline(md) {
   let h = escapeHtml(md);
   h = h.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '<img alt="$1" src="$2" loading="lazy">');
@@ -46,24 +53,37 @@ function inline(md) {
   return h;
 }
 
-function markdown(src) {
+function markdown(src, collectHeadings) {
   const lines = String(src).replace(/\r/g, '').split('\n');
-  let html = '', inList = false, inCode = false, inQuote = false;
-  const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
+  let html = '', listType = null, inCode = false, inQuote = false;
+  const headings = [];
+  const closeList = () => { if (listType) { html += `</${listType}>`; listType = null; } };
   const closeQuote = () => { if (inQuote) { html += '</blockquote>'; inQuote = false; } };
 
   for (const line of lines) {
     if (line.trim().startsWith('```')) {
-      if (inCode) { html += '</code></pre>'; inCode = false; }
-      else { closeList(); closeQuote(); html += '<pre><code>'; inCode = true; }
+      if (inCode) { html += '</code></pre></div>'; inCode = false; }
+      else { closeList(); closeQuote(); html += '<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre><code>'; inCode = true; }
       continue;
     }
     if (inCode) { html += escapeHtml(line) + '\n'; continue; }
     const t = line.trim();
     if (!t) { closeList(); closeQuote(); continue; }
-    if (t.startsWith('### ')) { closeList(); closeQuote(); html += `<h3>${inline(t.slice(4))}</h3>`; continue; }
-    if (t.startsWith('## '))  { closeList(); closeQuote(); html += `<h2>${inline(t.slice(3))}</h2>`; continue; }
-    if (t.startsWith('# '))   { closeList(); closeQuote(); html += `<h2>${inline(t.slice(2))}</h2>`; continue; }
+    if (t.startsWith('### ')) {
+      closeList(); closeQuote();
+      const raw = t.slice(4), id = slugifyHeading(raw);
+      headings.push({ level: 3, text: raw, id });
+      html += `<h3 id="${id}">${inline(raw)}</h3>`;
+      continue;
+    }
+    if (t.startsWith('## ') || t.startsWith('# ')) {
+      closeList(); closeQuote();
+      const raw = t.startsWith('## ') ? t.slice(3) : t.slice(2);
+      const id = slugifyHeading(raw);
+      headings.push({ level: 2, text: raw, id });
+      html += `<h2 id="${id}">${inline(raw)}</h2>`;
+      continue;
+    }
     if (/^(-{3,}|\*{3,})$/.test(t)) { closeList(); closeQuote(); html += '<hr>'; continue; }
     if (t.startsWith('> ')) {
       if (!inQuote) { closeList(); html += '<blockquote>'; inQuote = true; }
@@ -72,19 +92,25 @@ function markdown(src) {
     }
     if (/^[-*] /.test(t)) {
       closeQuote();
-      if (!inList) { html += '<ul>'; inList = true; }
+      if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
       html += `<li>${inline(t.slice(2))}</li>`;
+      continue;
+    }
+    if (/^\d+\. /.test(t)) {
+      closeQuote();
+      if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+      html += `<li>${inline(t.replace(/^\d+\.\s+/, ''))}</li>`;
       continue;
     }
     closeList(); closeQuote();
     html += `<p>${inline(t)}</p>`;
   }
   closeList(); closeQuote();
-  if (inCode) html += '</code></pre>';
-  return html;
+  if (inCode) html += '</code></pre></div>';
+  return collectHeadings ? { html, headings } : html;
 }
 
-function excerpt(md) {
+function excerpt(md, limit = 190) {
   const plain = String(md)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
@@ -92,23 +118,59 @@ function excerpt(md) {
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return plain.length > 200 ? plain.slice(0, 200) + '…' : plain;
+  return plain.length > limit ? plain.slice(0, limit) + '…' : plain;
 }
 
 function readingTime(md) {
   return Math.max(1, Math.round(String(md).trim().split(/\s+/).filter(Boolean).length / 200));
 }
 
+function tagCounts() {
+  const counts = {};
+  DATA.posts.forEach(p => (p.tags || []).forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
+  return Object.keys(counts)
+    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b))
+    .map(name => ({ name, count: counts[name] }));
+}
+
+function renderTagPills(tags) {
+  if (!tags || !tags.length) return '';
+  return `<div class="pill-row">${tags.map(t => `<a class="tag-pill" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`).join('')}</div>`;
+}
+
+function renderFeatured(p) {
+  const mins = readingTime(p.markdown);
+  return `
+    <a class="featured-card" href="#/post/${encodeURIComponent(p.slug)}">
+      <div class="featured-top">
+        <span class="badge-latest">Latest</span>
+        <time>${escapeHtml(p.date)}</time>
+        <span>·</span>
+        <span>${mins} min read</span>
+      </div>
+      <h2>${escapeHtml(p.title)}</h2>
+      <p class="excerpt">${escapeHtml(excerpt(p.markdown, 240))}</p>
+      <div class="card-footer">
+        <div class="pill-row">${(p.tags || []).map(t => `<span class="tag-pill">#${escapeHtml(t)}</span>`).join('')}</div>
+        <span class="read-more">Read note →</span>
+      </div>
+    </a>`;
+}
+
 function renderEntry(p) {
   const mins = readingTime(p.markdown);
-  const author = DATA.blog.author ? ` · ${escapeHtml(DATA.blog.author)}` : '';
   return `
     <article class="post-entry">
       <a class="post-entry-link" href="#/post/${encodeURIComponent(p.slug)}">
+        <div class="post-entry-meta">
+          <time>${escapeHtml(p.date)}</time>
+          <span>·</span>
+          <span>${mins} min read</span>
+        </div>
         <h2>${escapeHtml(p.title)}</h2>
         <p class="excerpt">${escapeHtml(excerpt(p.markdown))}</p>
-        <div class="entry-meta"><time>${escapeHtml(p.date)}</time> · ${mins} min read${author}</div>
       </a>
+      ${renderTagPills(p.tags)}
     </article>`;
 }
 
@@ -119,44 +181,130 @@ function updateNavActive(active) {
   });
 }
 
+function updateProgress() {
+  const bar = document.getElementById('read-progress');
+  if (!bar) return;
+  if (!location.hash.startsWith('#/post/')) { bar.style.width = '0%'; return; }
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+  bar.style.width = pct.toFixed(1) + '%';
+}
+
+function wireCopyButtons() {
+  app.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.parentElement.querySelector('code');
+      const text = code ? code.textContent : '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+  });
+}
+
 function renderList(activeTag) {
   updateNavActive(activeTag ? 'tags' : 'posts');
-  const posts = DATA.posts.filter(p => !activeTag || p.tags.includes(activeTag));
-  const introBody = DATA.blog.about ? `<div class="intro-text">${markdown(DATA.blog.about)}</div>` : '';
+  const posts = DATA.posts.filter(p => !activeTag || (p.tags || []).includes(activeTag));
+  const tags = tagCounts();
+  const heroDesc = DATA.blog.description || '';
+  const sideAbout = DATA.blog.about ? markdown(DATA.blog.about) : (heroDesc ? `<p class="side-text">${escapeHtml(heroDesc)}</p>` : '');
 
-  app.innerHTML = `
-    ${!activeTag ? `
-      <section class="intro">
-        <div class="intro-head">
-          <img class="intro-avatar" src="mae.webp" alt="Mae">
-          <h1>Welcome!</h1>
+  if (activeTag) {
+    app.innerHTML = `
+      <div class="narrow-wrap">
+        <header class="page-header">
+          <h1>#${escapeHtml(activeTag)}</h1>
+          <p class="page-sub">${posts.length} ${posts.length === 1 ? 'post' : 'posts'} · <a href="#/tags">All tags</a> · <a href="#/">All posts</a></p>
+        </header>
+        <div class="post-list">
+          ${posts.map(renderEntry).join('') || '<p class="empty">No posts yet.</p>'}
         </div>
-        ${introBody}
-      </section>
-    ` : `
-      <header class="page-header">
-        <h1>#${escapeHtml(activeTag)}</h1>
-        <p class="page-sub">${posts.length} ${posts.length === 1 ? 'post' : 'posts'} · <a href="#/tags">All tags</a></p>
-      </header>
-    `}
-    <div class="post-list">
-      ${posts.map(renderEntry).join('') || '<p class="empty">No posts yet.</p>'}
+      </div>`;
+    updateProgress();
+    return;
+  }
+
+  const [latest, ...rest] = posts;
+  app.innerHTML = `
+    <section class="hero">
+      <div class="hero-avatar-wrap">
+        <img class="hero-avatar" src="mae.webp" alt="${escapeHtml(DATA.blog.author || 'Mae')}">
+      </div>
+      <div class="hero-body">
+        <div class="hero-kicker"><span class="hero-dot"></span><span>${escapeHtml(DATA.blog.author || 'Author')}</span></div>
+        <h1>${escapeHtml(DATA.blog.title || "Mae'Notes")}</h1>
+        ${heroDesc ? `<p class="hero-desc">${escapeHtml(heroDesc)}</p>` : ''}
+      </div>
+    </section>
+
+    <div class="home-grid">
+      <div>
+        <div class="section-label">
+          <span>Writing</span>
+          <span>${posts.length} ${posts.length === 1 ? 'note' : 'notes'}</span>
+        </div>
+        ${latest ? renderFeatured(latest) : '<p class="empty">No posts yet.</p>'}
+        ${rest.length ? `<div class="post-list">${rest.map(renderEntry).join('')}</div>` : ''}
+      </div>
+
+      <aside class="sidebar">
+        <div class="side-card side-search">
+          <h3 class="side-title">Quick Search</h3>
+          <input id="side-q" type="search" placeholder="Filter by keyword…" aria-label="Filter posts">
+        </div>
+        <div class="side-card">
+          <h3 class="side-title">Topics</h3>
+          <div class="side-tags">
+            ${tags.map(t => `<a class="tag-pill" href="#/tag/${encodeURIComponent(t.name)}">#${escapeHtml(t.name)} (${t.count})</a>`).join('') || '<span class="side-text">No tags yet.</span>'}
+          </div>
+        </div>
+        ${sideAbout ? `
+        <div class="side-card">
+          <h3 class="side-title">About</h3>
+          <div class="side-text">${sideAbout}</div>
+        </div>` : ''}
+      </aside>
     </div>`;
+
+  const sideInput = document.getElementById('side-q');
+  if (sideInput) {
+    sideInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        query = sideInput.value;
+        location.hash = '#/search';
+      }
+    });
+  }
+  updateProgress();
 }
 
 function renderSearch() {
   updateNavActive('search');
   const q = query.trim().toLowerCase();
   const posts = q
-    ? DATA.posts.filter(p => (p.title + ' ' + p.markdown + ' ' + p.tags.join(' ')).toLowerCase().includes(q))
+    ? DATA.posts.filter(p => (p.title + ' ' + p.markdown + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q))
     : DATA.posts;
 
   app.innerHTML = `
-    <header class="page-header"><h1>Search</h1></header>
-    <div class="search-box">
-      <input id="q" type="search" placeholder="Search posts…" value="${escapeHtml(query)}" aria-label="Search posts" autofocus>
-    </div>
-    <div class="post-list">${posts.map(renderEntry).join('') || '<p class="empty">No matching posts.</p>'}</div>`;
+    <div class="narrow-wrap">
+      <header class="page-header">
+        <h1>Search</h1>
+        <p class="page-sub">${posts.length} ${posts.length === 1 ? 'result' : 'results'}</p>
+      </header>
+      <div class="search-box">
+        <input id="q" type="search" placeholder="Search titles, notes, or tags…" value="${escapeHtml(query)}" aria-label="Search posts" autofocus>
+      </div>
+      <div class="post-list">${posts.map(renderEntry).join('') || '<p class="empty">No matching posts.</p>'}</div>
+    </div>`;
 
   const input = document.getElementById('q');
   if (input) {
@@ -168,54 +316,110 @@ function renderSearch() {
       if (n) { n.focus(); n.setSelectionRange(pos, pos); }
     });
   }
+  updateProgress();
 }
 
 function renderTags() {
   updateNavActive('tags');
-  const counts = {};
-  DATA.posts.forEach(p => p.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
-  const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
-
+  const tags = tagCounts();
   app.innerHTML = `
-    <header class="page-header"><h1>Tags</h1></header>
-    <div class="tags-grid">
-      ${tags.map(t => `<a class="tag-item" href="#/tag/${encodeURIComponent(t)}">${escapeHtml(t)} <span class="tag-count">${counts[t]}</span></a>`).join('') || '<p class="empty">No tags yet.</p>'}
+    <div class="narrow-wrap">
+      <header class="page-header">
+        <h1>Tags</h1>
+        <p class="page-sub">${tags.length} ${tags.length === 1 ? 'topic' : 'topics'} across ${DATA.posts.length} ${DATA.posts.length === 1 ? 'post' : 'posts'}</p>
+      </header>
+      <div class="tags-grid">
+        ${tags.map(t => `<a class="tag-item" href="#/tag/${encodeURIComponent(t.name)}">#${escapeHtml(t.name)} <span class="tag-count">${t.count}</span></a>`).join('') || '<p class="empty">No tags yet.</p>'}
+      </div>
     </div>`;
+  updateProgress();
 }
 
 function renderPost(slug) {
   updateNavActive('posts');
   const i = DATA.posts.findIndex(p => p.slug === slug);
   if (i < 0) {
-    app.innerHTML = '<p class="empty">Post not found. <a href="#/">Back to list</a></p>';
+    app.innerHTML = '<div class="narrow-wrap"><p class="empty">Post not found. <a href="#/">Back to list</a></p></div>';
+    updateProgress();
     return;
   }
   const p = DATA.posts[i];
   const newer = DATA.posts[i - 1];
   const older = DATA.posts[i + 1];
-  const tagsHtml = p.tags.map(t => `<a class="tag-link" href="#/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`).join('');
+  const { html, headings } = markdown(p.markdown, true);
+  const showToc = headings.length >= 2;
 
   app.innerHTML = `
-    <article class="post">
-      <a class="back-link" href="#/">← Posts</a>
-      <h1>${escapeHtml(p.title)}</h1>
-      <div class="meta"><time>${escapeHtml(p.date)}</time> · ${readingTime(p.markdown)} min read ${tagsHtml}</div>
-      <div class="content">${markdown(p.markdown)}</div>
-      ${(older || newer) ? `
-        <nav class="post-nav">
-          ${older ? `<a href="#/post/${encodeURIComponent(older.slug)}">← ${escapeHtml(older.title)}</a>` : '<span></span>'}
-          ${newer ? `<a href="#/post/${encodeURIComponent(newer.slug)}">${escapeHtml(newer.title)} →</a>` : '<span></span>'}
-        </nav>
+    <div class="article-layout ${showToc ? '' : 'no-toc'}">
+      <article class="post">
+        <a class="back-link" href="#/">← All posts</a>
+        <header class="post-header">
+          ${renderTagPills(p.tags)}
+          <h1 style="margin-top: 12px;">${escapeHtml(p.title)}</h1>
+          <div class="post-meta-bar">
+            <div class="post-author-meta">
+              <img src="mae.webp" alt="${escapeHtml(DATA.blog.author || 'Mae')}">
+              <span>${escapeHtml(DATA.blog.author || 'Author')}</span>
+            </div>
+            <div class="post-meta-mono">
+              <time>${escapeHtml(p.date)}</time> · ${readingTime(p.markdown)} min read
+            </div>
+          </div>
+        </header>
+
+        <div class="content">${html}</div>
+
+        ${(older || newer) ? `
+          <nav class="post-nav" aria-label="Post navigation">
+            ${older ? `<a class="post-nav-card" href="#/post/${encodeURIComponent(older.slug)}"><span class="post-nav-dir">← Older</span><span class="post-nav-title">${escapeHtml(older.title)}</span></a>` : '<span></span>'}
+            ${newer ? `<a class="post-nav-card next" href="#/post/${encodeURIComponent(newer.slug)}"><span class="post-nav-dir">Newer →</span><span class="post-nav-title">${escapeHtml(newer.title)}</span></a>` : '<span></span>'}
+          </nav>
+        ` : ''}
+      </article>
+
+      ${showToc ? `
+        <aside class="toc-card" aria-label="Table of contents">
+          <h2 class="toc-title">On this page</h2>
+          <ul class="toc-list">
+            ${headings.map(h => `<li><a class="${h.level === 3 ? 'toc-h3' : ''}" href="#/post/${encodeURIComponent(p.slug)}" data-scroll-id="${escapeHtml(h.id)}">${escapeHtml(h.text)}</a></li>`).join('')}
+          </ul>
+        </aside>
       ` : ''}
-    </article>`;
+    </div>`;
+
+  app.querySelectorAll('[data-scroll-id]').forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.getElementById(link.getAttribute('data-scroll-id'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  wireCopyButtons();
   window.scrollTo(0, 0);
+  updateProgress();
 }
 
 function renderAbout() {
   updateNavActive('about');
   const body = DATA.blog.about ? markdown(DATA.blog.about) : `<p>${escapeHtml(DATA.blog.description || '')}</p>`;
-  app.innerHTML = `<article class="post"><h1>About</h1><div class="content">${body}</div></article>`;
+  app.innerHTML = `
+    <div class="narrow-wrap">
+      <section class="hero" style="margin-bottom: 28px;">
+        <div class="hero-avatar-wrap">
+          <img class="hero-avatar" src="mae.webp" alt="${escapeHtml(DATA.blog.author || 'Mae')}">
+        </div>
+        <div class="hero-body">
+          <div class="hero-kicker"><span class="hero-dot"></span><span>About</span></div>
+          <h1>${escapeHtml(DATA.blog.author || DATA.blog.title)}</h1>
+          ${DATA.blog.description ? `<p class="hero-desc">${escapeHtml(DATA.blog.description)}</p>` : ''}
+        </div>
+      </section>
+      <div class="content">${body}</div>
+    </div>`;
+  wireCopyButtons();
   window.scrollTo(0, 0);
+  updateProgress();
 }
 
 function route() {
@@ -231,18 +435,23 @@ function route() {
 
 (async function init() {
   initTheme();
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      location.hash = '#/search';
+    }
+  });
+
   try {
     const res = await fetch(DATA_URL);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     DATA = await res.json();
     DATA.posts.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     document.title = DATA.blog.title;
-    document.getElementById('brand').textContent = DATA.blog.title;
+    const brandText = document.getElementById('brand-text');
+    if (brandText) brandText.textContent = DATA.blog.title;
     document.getElementById('footer-text').textContent = `© ${new Date().getFullYear()} ${DATA.blog.author}`;
-    if (DATA.blog.about) {
-      const aboutNav = document.getElementById('nav-about');
-      if (aboutNav) aboutNav.classList.remove('hidden');
-    }
     window.addEventListener('hashchange', route);
     route();
   } catch (err) {

@@ -1,9 +1,20 @@
-{"blog":
-	{"about":"",
-"author":"Meixun Jin",
-"description":"Notes on VLA, world-action models, and reliable robots in the real world.",
-"title":"Mae'Notes"},
-"posts":[
-{"date":"2026-12-02",
-"markdown":"Hello. I'm Meixun Jin, a Staff Research Scientist in Vancouver working on physical AI.\n\n## What this blog is for\n\nI work on vision-language-action (VLA) and world-action models for robotic picking, multimodal sensor fusion, and efficient small models that have to work on real hardware, in clutter, at production scale.\n\nThe papers in this area are impressive. The robots in the papers are less impressive when you take them out of the lab. That gap is what I write about here: what local-data fine-tuning actually changes, how to evaluate honestly on real robot arms, and what failure modes teach you.\n\n## What to expect\n\nShort, practical posts about VLA fine-tuning, closed-loop evaluation, tactile and proprioceptive fusion, and sim-to-real — with numbers when I can share them, and the limits of those numbers when I can't.\n\nIf you work on the same gap, I'd like to hear how you're closing it.",
-"slug":"hello","tags":["Physical AI","VLA"],"title":"Hello — notes on physical AI"}]}
+{
+  "blog": {
+    "about": "I'm Meixun Jin, a Staff Research Scientist in Vancouver working on physical AI and agentic AI.\n\nMy work focuses on vision-language-action (VLA) and world-action models for robotic picking, agentic AI workflows, multimodal sensor fusion, and efficient small models that run reliably on real hardware.",
+    "author": "Meixun Jin",
+    "description": "",
+    "title": "Mae'Notes"
+  },
+  "posts": [
+    {
+      "date": "2026-12-02",
+      "markdown": "Hello. I'm Meixun Jin, a Staff Research Scientist in Vancouver working on physical AI.\n\n## What this blog is for\n\nI work on vision-language-action (VLA) and world-action models for robotic picking, multimodal sensor fusion, and efficient small models that have to work on real hardware, in clutter, at production scale.\n\nThe papers in this area are impressive. The robots in the papers are less impressive when you take them out of the lab. That gap is what I write about here: what local-data fine-tuning actually changes, how to evaluate honestly on real robot arms, and what failure modes teach you.\n\n## What to expect\n\nShort, practical posts about VLA fine-tuning, closed-loop evaluation, tactile and proprioceptive fusion, and sim-to-real — with numbers when I can share them, and the limits of those numbers when I can't.\n\nIf you work on the same gap, I'd like to hear how you're closing it.",
+      "slug": "hello",
+      "tags": [
+        "Physical AI",
+        "VLA"
+      ],
+      "title": "Hello — notes on physical AI"
+    }
+  ]
+}
