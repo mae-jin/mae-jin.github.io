@@ -122,7 +122,7 @@ function updateNavActive(active) {
 function renderList(activeTag) {
   updateNavActive(activeTag ? 'tags' : 'posts');
   const posts = DATA.posts.filter(p => !activeTag || p.tags.includes(activeTag));
-  const introBody = DATA.blog.about ? markdown(DATA.blog.about) : `<p>${escapeHtml(DATA.blog.description || '')}</p>`;
+  const introBody = DATA.blog.about ? `<div class="intro-text">${markdown(DATA.blog.about)}</div>` : '';
 
   app.innerHTML = `
     ${!activeTag ? `
@@ -131,7 +131,7 @@ function renderList(activeTag) {
           <img class="intro-avatar" src="mae.webp" alt="Mae">
           <h1>Welcome!</h1>
         </div>
-        <div class="intro-text">${introBody}</div>
+        ${introBody}
       </section>
     ` : `
       <header class="page-header">
