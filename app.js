@@ -127,11 +127,11 @@ function renderList(activeTag) {
   app.innerHTML = `
     ${!activeTag ? `
       <section class="intro">
-        <img class="intro-avatar" src="mae.webp" alt="Mae">
-        <div>
+        <div class="intro-head">
+          <img class="intro-avatar" src="mae.webp" alt="Mae">
           <h1>Welcome!</h1>
-          <div class="intro-text">${introBody}</div>
         </div>
+        <div class="intro-text">${introBody}</div>
       </section>
     ` : `
       <header class="page-header">

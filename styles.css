@@ -67,15 +67,18 @@ main { flex: 1; padding: 36px 0 72px; }
 
 /* Intro */
 .intro {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding-bottom: 28px;
-  margin-bottom: 28px;
+  padding-bottom: 26px;
+  margin-bottom: 26px;
   border-bottom: 1px solid var(--border);
 }
-.intro-avatar { width: 32px; height: 32px; object-fit: contain; background: transparent; flex-shrink: 0; }
-.intro h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.intro-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.intro-avatar { width: 36px; height: 36px; object-fit: contain; background: transparent; flex-shrink: 0; }
+.intro h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
 .intro-text { color: var(--secondary); font-size: 15px; margin: 0; }
 .intro-text p { margin: 0 0 6px; }
 .intro-text p:last-child { margin-bottom: 0; }
