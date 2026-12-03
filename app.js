@@ -242,10 +242,6 @@ function wireCopyButtons() {
 function renderList(activeTag) {
   updateNavActive(activeTag ? 'tags' : 'posts');
   const posts = DATA.posts.filter(p => !activeTag || (p.tags || []).includes(activeTag));
-  const tags = tagCounts();
-  const heroDesc = DATA.blog.description || '';
-  const sideAbout = DATA.blog.about ? markdown(DATA.blog.about) : (heroDesc ? `<p class="side-text">${escapeHtml(heroDesc)}</p>` : '');
-
   if (activeTag) {
     app.innerHTML = `
       <div class="narrow-wrap">
@@ -263,40 +259,10 @@ function renderList(activeTag) {
 
   const [latest, ...rest] = posts;
   app.innerHTML = `
-    <div class="home-grid">
-      <div>
-        ${latest ? renderFeatured(latest) : '<p class="empty">No posts yet.</p>'}
-        ${rest.length ? `<div class="post-list">${rest.map(renderEntry).join('')}</div>` : ''}
-      </div>
-
-      <aside class="sidebar">
-        <div class="side-card side-search">
-          <h3 class="side-title">Quick Search</h3>
-          <input id="side-q" type="search" placeholder="Filter by keyword…" aria-label="Filter posts">
-        </div>
-        <div class="side-card">
-          <h3 class="side-title">Topics</h3>
-          <div class="side-tags">
-            ${tags.map(t => `<a class="tag-pill" href="#/tag/${encodeURIComponent(t.name)}">#${escapeHtml(t.name)} (${t.count})</a>`).join('') || '<span class="side-text">No tags yet.</span>'}
-          </div>
-        </div>
-        ${sideAbout ? `
-        <div class="side-card">
-          <h3 class="side-title">About</h3>
-          <div class="side-text">${sideAbout}</div>
-        </div>` : ''}
-      </aside>
+    <div class="narrow-wrap">
+      ${latest ? renderFeatured(latest) : '<p class="empty">No posts yet.</p>'}
+      ${rest.length ? `<div class="post-list">${rest.map(renderEntry).join('')}</div>` : ''}
     </div>`;
-
-  const sideInput = document.getElementById('side-q');
-  if (sideInput) {
-    sideInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        query = sideInput.value;
-        location.hash = '#/search';
-      }
-    });
-  }
   updateProgress();
 }
 
