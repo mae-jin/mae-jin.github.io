@@ -175,7 +175,7 @@ function renderEntry(p) {
 }
 
 function updateNavActive(active) {
-  ['posts', 'search', 'tags', 'about'].forEach(k => {
+  ['posts', 'search', 'tags', 'about', 'write'].forEach(k => {
     const el = document.getElementById(`nav-${k}`);
     if (el) el.classList.toggle('active', k === active);
   });
@@ -407,6 +407,154 @@ function renderAbout() {
   updateProgress();
 }
 
+
+function renderWrite() {
+  updateNavActive('write');
+  let draft = { title: '', slug: '', date: new Date().toISOString().slice(0, 10), tags: '', markdown: '' };
+  try {
+    const saved = localStorage.getItem('maelog_draft');
+    if (saved) draft = { ...draft, ...JSON.parse(saved) };
+  } catch (e) {}
+
+  app.innerHTML = `
+    <header class="page-header">
+      <h1>Write a Note</h1>
+      <p class="page-sub">Draft in Markdown, preview live, then download or copy into <code>posts.json</code>.</p>
+    </header>
+    <div class="write-grid">
+      <div class="write-panel">
+        <div class="field-group">
+          <label for="w-title">Title</label>
+          <input id="w-title" type="text" placeholder="Note title…" value="${escapeHtml(draft.title)}">
+        </div>
+        <div class="write-row">
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="w-slug">Slug</label>
+            <input id="w-slug" type="text" placeholder="my-new-note" value="${escapeHtml(draft.slug)}">
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="w-date">Date</label>
+            <input id="w-date" type="date" value="${escapeHtml(draft.date)}">
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="w-tags">Tags (comma-separated)</label>
+          <input id="w-tags" type="text" placeholder="Physical AI, Agentic AI" value="${escapeHtml(draft.tags)}">
+        </div>
+        <div class="field-group">
+          <label for="w-md">Markdown</label>
+          <textarea id="w-md" placeholder="## Section\n\nWrite your note here…">${escapeHtml(draft.markdown)}</textarea>
+        </div>
+        <div class="write-actions">
+          <button id="w-download" class="btn btn-primary" type="button">Download posts.json</button>
+          <button id="w-copy" class="btn" type="button">Copy JSON Entry</button>
+          <button id="w-preview-post" class="btn" type="button">Preview on Blog</button>
+          <button id="w-clear" class="btn" type="button">Clear</button>
+        </div>
+        <div id="w-status" class="write-status"></div>
+      </div>
+
+      <div class="write-panel">
+        <div class="side-title">Live Preview</div>
+        <h2 id="p-title" style="font-family: var(--font-serif); margin: 0 0 8px;"></h2>
+        <div id="p-meta" class="post-meta-mono" style="margin-bottom: 16px;"></div>
+        <div id="p-body" class="content"></div>
+      </div>
+    </div>`;
+
+  const titleEl = document.getElementById('w-title');
+  const slugEl = document.getElementById('w-slug');
+  const dateEl = document.getElementById('w-date');
+  const tagsEl = document.getElementById('w-tags');
+  const mdEl = document.getElementById('w-md');
+  const statusEl = document.getElementById('w-status');
+  let slugEdited = Boolean(draft.slug);
+
+  function buildPost() {
+    const tags = tagsEl.value.split(',').map(s => s.trim()).filter(Boolean);
+    return {
+      date: dateEl.value || new Date().toISOString().slice(0, 10),
+      markdown: mdEl.value,
+      slug: (slugEl.value || 'untitled-note').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'untitled-note',
+      tags,
+      title: titleEl.value.trim() || 'Untitled Note'
+    };
+  }
+
+  function syncPreview() {
+    const p = buildPost();
+    document.getElementById('p-title').textContent = p.title;
+    document.getElementById('p-meta').textContent = `${p.date} · ${readingTime(p.markdown)} min read` + (p.tags.length ? ' · ' + p.tags.map(t => '#' + t).join(' ') : '');
+    document.getElementById('p-body').innerHTML = p.markdown.trim() ? markdown(p.markdown) : '<p class="empty">Start typing Markdown to see a live preview…</p>';
+    try {
+      localStorage.setItem('maelog_draft', JSON.stringify({
+        title: titleEl.value, slug: slugEl.value, date: dateEl.value, tags: tagsEl.value, markdown: mdEl.value
+      }));
+    } catch (e) {}
+  }
+
+  titleEl.addEventListener('input', () => {
+    if (!slugEdited) {
+      slugEl.value = titleEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    syncPreview();
+  });
+  slugEl.addEventListener('input', () => { slugEdited = true; syncPreview(); });
+  dateEl.addEventListener('input', syncPreview);
+  tagsEl.addEventListener('input', syncPreview);
+  mdEl.addEventListener('input', syncPreview);
+
+  document.getElementById('w-copy').addEventListener('click', () => {
+    const text = JSON.stringify(buildPost(), null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    statusEl.textContent = 'Copied JSON entry to clipboard.';
+  });
+
+  document.getElementById('w-download').addEventListener('click', () => {
+    const post = buildPost();
+    const updated = {
+      blog: DATA.blog,
+      posts: [post, ...DATA.posts.filter(x => x.slug !== post.slug)]
+    };
+    const blob = new Blob([JSON.stringify(updated, null, 2) + '\n'], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'posts.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    statusEl.textContent = 'Downloaded updated posts.json — replace posts.json in your repo to publish.';
+  });
+
+  document.getElementById('w-preview-post').addEventListener('click', () => {
+    const post = buildPost();
+    DATA.posts = [post, ...DATA.posts.filter(x => x.slug !== post.slug)];
+    DATA.posts.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    location.hash = '#/post/' + encodeURIComponent(post.slug);
+  });
+
+  document.getElementById('w-clear').addEventListener('click', () => {
+    titleEl.value = ''; slugEl.value = ''; tagsEl.value = ''; mdEl.value = '';
+    dateEl.value = new Date().toISOString().slice(0, 10);
+    slugEdited = false;
+    try { localStorage.removeItem('maelog_draft'); } catch (e) {}
+    statusEl.textContent = 'Draft cleared.';
+    syncPreview();
+  });
+
+  syncPreview();
+  window.scrollTo(0, 0);
+  updateProgress();
+}
+
 function route() {
   const hash = location.hash || '#/';
   let m;
@@ -415,6 +563,7 @@ function route() {
   if (hash === '#/search') return renderSearch();
   if (hash === '#/tags') return renderTags();
   if (hash === '#/about') return renderAbout();
+  if (hash === '#/write') return renderWrite();
   return renderList(null);
 }
 
